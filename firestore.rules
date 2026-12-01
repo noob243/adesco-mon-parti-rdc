@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /members/{memberId} {
+      allow read, write: if true;
+    }
+    match /voters/{voterId} {
+      allow read, write: if true;
+    }
+    match /voteProofs/{proofId} {
+      allow read, write: if true;
+    }
+    match /candidates/{candidateId} {
+      allow read, write: if true;
+    }
+    match /news/{newsId} {
+      allow read, write: if true;
+    }
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ADESCO Gestion & Élections - Alliance des Démocrates Socialistes Congolais",
+  "description": "Plateforme officielle de gestion des adhésions ADESCO (Alliance des Démocrates Socialistes Congolais), cartes de membres PVC avec QR code, portail électeurs, preuves de vote, comptage et export PDF des listes.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

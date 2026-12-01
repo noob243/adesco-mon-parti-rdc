@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "Member": {
+      "id": "string",
+      "nom": "string",
+      "postnom": "string",
+      "prenom": "string",
+      "sexe": "string",
+      "dateNaissance": "string",
+      "lieuNaissance": "string",
+      "province": "string",
+      "territoireVille": "string",
+      "commune": "string",
+      "federation": "string",
+      "section": "string",
+      "cellule": "string",
+      "telephone": "string",
+      "email": "string",
+      "profession": "string",
+      "photoUrl": "string",
+      "dateEnrollement": "string",
+      "statut": "string",
+      "cotisationAJour": "boolean"
+    },
+    "Voter": {
+      "id": "string",
+      "nomComplet": "string",
+      "email": "string",
+      "password": "string",
+      "telephone": "string",
+      "province": "string",
+      "isMember": "boolean",
+      "memberId": "string",
+      "dateInscription": "string"
+    },
+    "VoteProof": {
+      "id": "string",
+      "voterId": "string",
+      "voterNom": "string",
+      "bureauVote": "string",
+      "candidatVote": "string",
+      "preuveImageUrl": "string",
+      "commentaire": "string",
+      "dateSoumission": "string",
+      "statut": "string"
+    },
+    "Candidate": {
+      "id": "string",
+      "nom": "string",
+      "parti": "string",
+      "poste": "string",
+      "photoUrl": "string",
+      "voixRecues": "number"
+    },
+    "NewsItem": {
+      "id": "string",
+      "titre": "string",
+      "contenu": "string",
+      "date": "string",
+      "categorie": "string",
+      "imageUrl": "string"
+    }
+  },
+  "firestore": {
+    "members": { "schema": "Member" },
+    "voters": { "schema": "Voter" },
+    "voteProofs": { "schema": "VoteProof" },
+    "candidates": { "schema": "Candidate" },
+    "news": { "schema": "NewsItem" }
+  }
+}
