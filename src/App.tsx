@@ -204,11 +204,16 @@ export default function App() {
 
   const [webcamActive, setWebcamActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
+  const [proofWebcamActive, setProofWebcamActive] = useState(false);
+  const [proofFacingMode, setProofFacingMode] = useState<'user' | 'environment'>('user');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const proofVideoRef = useRef<HTMLVideoElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedCardMember, setSelectedCardMember] = useState<Member | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
+  const [proofWebcamStream, setProofWebcamStream] = useState<MediaStream | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [provinceFilter, setProvinceFilter] = useState('Tous');
@@ -241,36 +246,51 @@ export default function App() {
     }
   }, [selectedCardMember]);
 
+  useEffect(() => {
+    if (!webcamActive || !webcamStream || !videoRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = webcamStream;
+    void video.play().catch(err => console.error("Erreur lecture caméra:", err));
+    return () => {
+      if (video.srcObject === webcamStream) video.srcObject = null;
+    };
+  }, [webcamActive, webcamStream]);
+
+  useEffect(() => {
+    if (!proofWebcamActive || !proofWebcamStream || !proofVideoRef.current) return;
+    const video = proofVideoRef.current;
+    video.srcObject = proofWebcamStream;
+    void video.play().catch(err => console.error("Erreur lecture caméra preuve:", err));
+    return () => {
+      if (video.srcObject === proofWebcamStream) video.srcObject = null;
+    };
+  }, [proofWebcamActive, proofWebcamStream]);
+
   // Camera start supporting PC webcam and Phone cameras (front/back)
   const startCamera = async (mode: 'user' | 'environment' = 'user') => {
     setFacingMode(mode);
-    setWebcamActive(true);
+    webcamStream?.getTracks().forEach(track => track.stop());
+    setWebcamStream(null);
     try {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const oldStream = videoRef.current.srcObject as MediaStream;
-        oldStream.getTracks().forEach(t => t.stop());
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: mode, 
-          width: { ideal: 1280 }, 
-          height: { ideal: 720 } 
-        } 
-      });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch (err) {
-      console.error("Erreur caméra:", err);
+      let stream: MediaStream;
       try {
-        const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (videoRef.current) {
-          videoRef.current.srcObject = fallbackStream;
-        }
-      } catch (err2) {
-        alert("Impossible d'accéder à la caméra de votre ordinateur ou de votre téléphone. Veuillez vérifier les autorisations ou utiliser l'importation de fichier photo.");
-        setWebcamActive(false);
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: mode,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
+      } catch (err) {
+        console.error("Erreur caméra:", err);
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
       }
+      setWebcamStream(stream);
+      setWebcamActive(true);
+    } catch (err) {
+      console.error("Impossible d'accéder à la caméra:", err);
+      alert("Impossible d'accéder à la caméra de votre ordinateur ou de votre téléphone. Veuillez vérifier les autorisations ou utiliser l'importation de fichier photo.");
+      setWebcamActive(false);
     }
   };
 
@@ -280,25 +300,26 @@ export default function App() {
   };
 
   const capturePhoto = () => {
-    if (videoRef.current) {
-      const canvas = document.createElement('canvas');
-      canvas.width = videoRef.current.videoWidth || 640;
-      canvas.height = videoRef.current.videoHeight || 480;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-        setFormData(prev => ({ ...prev, photoUrl: dataUrl }));
-      }
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      alert("La caméra n'est pas encore prête. Veuillez patienter un instant.");
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      setFormData(prev => ({ ...prev, photoUrl: dataUrl }));
       stopCamera();
     }
   };
 
   const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-    }
+    webcamStream?.getTracks().forEach(track => track.stop());
+    setWebcamStream(null);
     setWebcamActive(false);
   };
 
@@ -318,39 +339,30 @@ export default function App() {
   };
 
   // Proof Camera State & Handlers
-  const [proofWebcamActive, setProofWebcamActive] = useState(false);
-  const [proofFacingMode, setProofFacingMode] = useState<'user' | 'environment'>('user');
-  const proofVideoRef = useRef<HTMLVideoElement | null>(null);
-
   const startProofCamera = async (mode: 'user' | 'environment' = 'user') => {
     setProofFacingMode(mode);
-    setProofWebcamActive(true);
+    proofWebcamStream?.getTracks().forEach(track => track.stop());
+    setProofWebcamStream(null);
     try {
-      if (proofVideoRef.current && proofVideoRef.current.srcObject) {
-        const oldStream = proofVideoRef.current.srcObject as MediaStream;
-        oldStream.getTracks().forEach(t => t.stop());
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: mode, 
-          width: { ideal: 1280 }, 
-          height: { ideal: 720 } 
-        } 
-      });
-      if (proofVideoRef.current) {
-        proofVideoRef.current.srcObject = stream;
-      }
-    } catch (err) {
-      console.error("Erreur caméra preuve:", err);
+      let stream: MediaStream;
       try {
-        const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (proofVideoRef.current) {
-          proofVideoRef.current.srcObject = fallbackStream;
-        }
-      } catch (err2) {
-        alert("Impossible d'accéder à la caméra. Veuillez vérifier les autorisations ou importer un fichier.");
-        setProofWebcamActive(false);
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: mode,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
+      } catch (err) {
+        console.error("Erreur caméra preuve:", err);
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
       }
+      setProofWebcamStream(stream);
+      setProofWebcamActive(true);
+    } catch (err) {
+      console.error("Impossible d'accéder à la caméra preuve:", err);
+      alert("Impossible d'accéder à la caméra. Veuillez vérifier les autorisations ou importer un fichier.");
+      setProofWebcamActive(false);
     }
   };
 
@@ -360,25 +372,26 @@ export default function App() {
   };
 
   const captureProofPhoto = () => {
-    if (proofVideoRef.current) {
-      const canvas = document.createElement('canvas');
-      canvas.width = proofVideoRef.current.videoWidth || 640;
-      canvas.height = proofVideoRef.current.videoHeight || 480;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(proofVideoRef.current, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-        setProofImage(dataUrl);
-      }
+    const video = proofVideoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      alert("La caméra n'est pas encore prête. Veuillez patienter un instant.");
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      setProofImage(dataUrl);
       stopProofCamera();
     }
   };
 
   const stopProofCamera = () => {
-    if (proofVideoRef.current && proofVideoRef.current.srcObject) {
-      const stream = proofVideoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-    }
+    proofWebcamStream?.getTracks().forEach(track => track.stop());
+    setProofWebcamStream(null);
     setProofWebcamActive(false);
   };
 
@@ -483,6 +496,9 @@ export default function App() {
   };
 
   const printCard = () => {
+    const cleanup = () => document.body.classList.remove('printing-card');
+    document.body.classList.add('printing-card');
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
   };
 
@@ -1239,7 +1255,7 @@ export default function App() {
                       <div className="space-y-4">
                         <div 
                           ref={cardRef}
-                          className="w-full max-w-[380px] h-[230px] mx-auto bg-gradient-to-r from-blue-600 via-yellow-400 to-red-600 rounded-2xl p-4 text-slate-900 shadow-xl relative overflow-hidden border-2 border-slate-900 flex flex-col justify-between"
+                          className="print-card w-full max-w-[380px] h-[230px] mx-auto bg-gradient-to-r from-blue-600 via-yellow-400 to-red-600 rounded-2xl p-4 text-slate-900 shadow-xl relative overflow-hidden border-2 border-slate-900 flex flex-col justify-between"
                         >
                           <div className="absolute inset-0 bg-white/92 backdrop-blur-[1px] z-0"></div>
 
